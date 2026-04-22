@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  MEMBER
+}
+
+enum UserStatus {
+  ACTIVE
+  DORMANT
+  WITHDRAWN
+  PENDING
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  loginId      String       @unique
+  passwordHash String
+  name         String
+  classYear    Int?
+  phone        String?      @db.VarChar(30)
+  email        String?      @unique
+  role         UserRole     @default(MEMBER)
+  status       UserStatus   @default(PENDING)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  posts         Post[]
+  comments      Comment[]
+  photos        Photo[]
+  registrations EventRegistration[]
+  executive     Executive?
+}
+
+model Board {
+  id         Int      @id @default(autoincrement())
+  key        String   @unique
+  name       String
+  readLevel  UserRole @default(MEMBER)
+  writeLevel UserRole @default(MEMBER)
+  posts      Post[]
+}
+
+model Post {
+  id        Int      @id @default(autoincrement())
+  boardId   Int
+  authorId  Int
+  title     String
+  content   String   @db.LongText
+  isNotice  Boolean  @default(false)
+  viewCount Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  board    Board     @relation(fields: [boardId], references: [id])
+  author   User      @relation(fields: [authorId], references: [id])
+  comments Comment[]
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  authorId  Int
+  parentId  Int?
+  content   String   @db.LongText
+  createdAt DateTime @default(now())
+
+  post   Post @relation(fields: [postId], references: [id])
+  author User @relation(fields: [authorId], references: [id])
+}
+
+model Album {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  photos Photo[]
+}
+
+model Photo {
+  id         Int      @id @default(autoincrement())
+  albumId    Int
+  uploaderId Int
+  fileUrl    String
+  thumbUrl   String?
+  caption    String?  @db.Text
+  takenAt    DateTime?
+
+  album    Album @relation(fields: [albumId], references: [id])
+  uploader User  @relation(fields: [uploaderId], references: [id])
+}
+
+model Event {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?  @db.LongText
+  location    String?
+  startsAt    DateTime
+  endsAt      DateTime
+  capacity    Int?
+  createdAt   DateTime @default(now())
+
+  registrations EventRegistration[]
+}
+
+model EventRegistration {
+  id          Int      @id @default(autoincrement())
+  eventId     Int
+  userId      Int
+  status      String   @default("PENDING")
+  checkedInAt DateTime?
+
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+}
+
+model Bylaw {
+  id        Int             @id @default(autoincrement())
+  title     String
+  revisions BylawRevision[]
+}
+
+model BylawRevision {
+  id            Int      @id @default(autoincrement())
+  bylawId       Int
+  version       String
+  content       String   @db.LongText
+  effectiveDate DateTime
+
+  bylaw Bylaw @relation(fields: [bylawId], references: [id])
+}
+
+model Executive {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  roleName     String
+  termStart    DateTime
+  termEnd      DateTime?
+  displayOrder Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model AdminLog {
+  id         Int      @id @default(autoincrement())
+  adminId    Int
+  action     String
+  targetType String
+  targetId   Int?
+  payload    Json?
+  createdAt  DateTime @default(now())
+}
